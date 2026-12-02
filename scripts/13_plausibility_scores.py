@@ -23,12 +23,19 @@ from dicee import KGE
 
 # ---- which trained models to score -------------------------------------- #
 MODELS = {
-    "clean":             "Experiments/UMLS_TransE_clean",
+    "clean_1":           "Experiments/UMLS_TransE_clean",
+    "clean_2":           "Experiments/UMLS_TransE_clean_seed2", #for clean 2
+    "clean_3":           "Experiments/UMLS_TransE_clean_seed3", #for clean 3
     "symmetry_truth":    "Experiments/UMLS_TransE_poisoned_symmetry_truth",
     "inversion_truth":   "Experiments/UMLS_TransE_poisoned_inversion_truth",
-    "composition_truth": "Experiments/UMLS_TransE_poisoned_composition_truth",
+   "composition_truth": "Experiments/UMLS_TransE_poisoned_composition_truth",
     "deletion":          "Experiments/UMLS_TransE_deleted",
 }
+
+
+# which column is the baseline that everything else is compared against
+BASELINE = "clean_1"
+
 
 TEST_TARGETS_FILE = "out/targets.tsv"   # test triples (true facts, rank <= 10)
 N_SHOW            = 20                   # first 20 test triples
@@ -92,26 +99,60 @@ def save_csv(path, rows, fieldnames):
     print(f"  saved {len(rows)} rows -> {path}")
 
 
+#def build_change_rows(rows, model_names):
+#    attack_names = [n for n in model_names if n != "clean"]
+#    change_rows = []
+#    for row in rows:
+#        new = {"subject": row["subject"], "relation": row["relation"],
+#               "object": row["object"], "clean": row["clean"]}
+#       for name in attack_names:
+#            new[f"{name}_change"] = row[name] - row["clean"]
+#        change_rows.append(new)
+#    change_fields = ["subject", "relation", "object", "clean"] + \
+#                    [f"{n}_change" for n in attack_names]
+#    return change_rows, change_fields
+
+
+#for clean 1 2 3
 def build_change_rows(rows, model_names):
-    attack_names = [n for n in model_names if n != "clean"]
+    # baseline for the change = the first clean run (clean_1)
+    baseline = BASELINE if BASELINE in model_names else model_names[0]
+    other_names = [n for n in model_names if n != baseline]
     change_rows = []
     for row in rows:
         new = {"subject": row["subject"], "relation": row["relation"],
-               "object": row["object"], "clean": row["clean"]}
-        for name in attack_names:
-            new[f"{name}_change"] = row[name] - row["clean"]
+               "object": row["object"], baseline: row[baseline]}
+        for name in other_names:
+            new[f"{name}_change"] = row[name] - row[baseline]
         change_rows.append(new)
-    change_fields = ["subject", "relation", "object", "clean"] + \
-                    [f"{n}_change" for n in attack_names]
+    change_fields = ["subject", "relation", "object", baseline] + \
+                    [f"{n}_change" for n in other_names]
     return change_rows, change_fields
 
 
+#def print_change_table(title, change_rows, fields):
+#    attack_cols = [c for c in fields if c.endswith("_change")]
+#    print(f"\n=== {title} ===")
+#    print("(clean = score before attack; each column = change after that attack,")
+#    print(" + means the attack raised belief, - means it lowered belief)\n")
+#    cols = ["clean"] + attack_cols
+#    header = f"{'triple':<55}" + "".join(f"{c:>18}" for c in cols)
+#    print(header)
+#    print("-" * len(header))
+#    for row in change_rows:
+#        triple = f"({row['subject']}, {row['relation']}, {row['object']})"
+#        vals = [row[c] for c in cols]
+#        line = f"{triple:<55}" + "".join(f"{v:>+18.4f}" for v in vals)
+#        print(line)
+
+#for clean 1 2 3
 def print_change_table(title, change_rows, fields):
-    attack_cols = [c for c in fields if c.endswith("_change")]
+    change_cols = [c for c in fields if c.endswith("_change")]
     print(f"\n=== {title} ===")
-    print("(clean = score before attack; each column = change after that attack,")
-    print(" + means the attack raised belief, - means it lowered belief)\n")
-    cols = ["clean"] + attack_cols
+    print(f"({BASELINE} = baseline; each column = change vs {BASELINE}.")
+    print(" clean_2/clean_3 changes near 0 = STABLE.")
+    print(" attack - = belief lowered (attack worked), + = belief raised)\n")
+    cols = [BASELINE] + change_cols
     header = f"{'triple':<55}" + "".join(f"{c:>18}" for c in cols)
     print(header)
     print("-" * len(header))
@@ -120,7 +161,6 @@ def print_change_table(title, change_rows, fields):
         vals = [row[c] for c in cols]
         line = f"{triple:<55}" + "".join(f"{v:>+18.4f}" for v in vals)
         print(line)
-
 
 def main():
     # load the TEST triples, take the first 20
