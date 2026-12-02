@@ -12,14 +12,18 @@ from dicee.executer import Execute
 from dicee.config import Namespace
 
 #for clean 1,2,3
-seed    = 3                                      
-out_dir = "Experiments/UMLS_TransE_clean_seed3"
+seed    = 3   #change this value                                   
+out_dir = "Experiments/UMLS_TransE_clean_seed3" #chage this value
+
+#seed    = 1
+#out_dir = "Experiments/UMLS_TransE_clean"
 
 
 args = Namespace()
 args.model = "TransE"
 args.dataset_dir = "data/UMLS_clean"
-args.path_to_store_single_run = "Experiments/UMLS_TransE_clean"
+#args.path_to_store_single_run = "Experiments/UMLS_TransE_clean"
+args.path_to_store_single_run = out_dir #for clean 1,2,3
 args.scoring_technique = "KvsAll"          # matches paper-style 1-K training protocol
 args.embedding_dim = 32
 args.num_epochs = 128  #256
