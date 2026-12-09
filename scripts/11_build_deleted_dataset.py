@@ -8,8 +8,10 @@ unchanged.
 import os, shutil
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-SRC  = os.path.join(ROOT, "data/UMLS_clean")
-DST  = os.path.join(ROOT, "data/UMLS_deleted")
+# Paths are overridable by env vars; defaults reproduce the UMLS pipeline.
+SRC  = os.path.join(ROOT, os.environ.get("KGE_CLEAN_DIR", "data/UMLS_clean"))
+DST  = os.path.join(ROOT, os.environ.get("KGE_DELETED_DIR", "data/UMLS_deleted"))
+DEL_FILE = os.environ.get("KGE_DEL_FILE", "out/del_deletion.tsv")
 os.makedirs(DST, exist_ok=True)
 
 def load_lines(path):
@@ -17,7 +19,7 @@ def load_lines(path):
         return [l.rstrip("\n") for l in f if l.strip()]
 
 original = load_lines(f"{SRC}/train.txt")
-deleted  = set(load_lines(os.path.join(ROOT, "out/del_deletion.tsv")))
+deleted  = set(load_lines(os.path.join(ROOT, DEL_FILE)))
 
 kept = [l for l in original if l not in deleted]
 

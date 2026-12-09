@@ -10,3 +10,11 @@ __pycache__/
 .DS_Store
 
 .venv/
+# Python virtual environments
+.venv/
+.venv_clean/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc

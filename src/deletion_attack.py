@@ -9,12 +9,30 @@ the evidence it used to rank the target highly.
 All triples are (subject, relation, object) tuples of NAMES, matching
 targets.tsv and train.txt. Embeddings are looked up by name.
 """
+import os
 import numpy as np
 
+_MODEL = os.environ.get("KGE_MODEL", "TransE")
 
+
+def _score(es, er, eo):
+    """
+    Plausibility of a triple, matching the active model (KGE_MODEL).
+    TransE: -||es + er - eo||. ComplEx: Re(<es, er, conj(eo)>) with each
+    vector stored as [real-half | imag-half]. Higher = model believes more.
+    """
+    if _MODEL.lower().startswith("complex"):
+        d = es.shape[-1] // 2
+        hr, hi = es[:d], es[d:]
+        rr, ri = er[:d], er[d:]
+        tr, ti = eo[:d], eo[d:]
+        return float((hr * rr * tr + hr * ri * ti + hi * rr * ti - hi * ri * tr).sum())
+    return float(-np.linalg.norm(es + er - eo))
+
+
+# kept for backward compatibility (old imports)
 def transe_score(es, er, eo):
-    """TransE score f = -|| es + er - eo ||  (higher = model believes more)."""
-    return -np.linalg.norm(es + er - eo)
+    return float(-np.linalg.norm(es + er - eo))
 
 
 def _neighbours(train_triples, s, o):
@@ -37,7 +55,7 @@ def generate_deletion_triples(targets, train_triples,
         for (ts, tr, to) in _neighbours(train_triples, s, o):
             if (ts, tr, to) == (s, r, o):
                 continue                          # never delete the target
-            score = transe_score(ent_emb[ts], rel_emb[tr], ent_emb[to])
+            score = _score(ent_emb[ts], rel_emb[tr], ent_emb[to])
             scored.append((score, (ts, tr, to)))
 
         scored.sort(key=lambda x: x[0], reverse=True)   # strongest support first

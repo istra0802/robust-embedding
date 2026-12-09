@@ -22,32 +22,71 @@ decoy (s', r, o), exactly as prescribed in Section 2 ("For a target triple
 import numpy as np
 from sklearn.cluster import KMeans
 
-from kge_utils import transe_score, sigmoid, soft_truth, score_all_objects
+from kge_utils import transe_score, sigmoid, soft_truth, score_all_objects, get_model
+
+
+def _is_complex():
+    return get_model().lower().startswith("complex")
 
 
 # --------------------------------------------------------------------------- #
 # Step 1: determine adversarial relation(s)
+#
+# The relation algebra differs by model family (Bhardwaj et al. 2021, Sec 3.1):
+#   additive  (TransE):  inverse e_ri ~ -e_r ;   compose e_r ~ e_r1 + e_r2
+#   complex   (ComplEx): inverse e_ri ~ conj(e_r) ; compose e_r ~ e_r1 (*) e_r2
+#   where (*) is the element-wise COMPLEX product and conj flips the imag half.
 # --------------------------------------------------------------------------- #
 def find_inverse_relation(r_id, rel_emb, exclude=None):
-    """argmin_ri || e_r + e_ri ||  (additive model, Section 3.1)."""
-    diffs = rel_emb + rel_emb[r_id][None, :]
-    norms = np.linalg.norm(diffs, axis=1)
+    """Relation whose embedding best plays the inverse of r."""
+    if _is_complex():
+        # inverse of a complex relation is its conjugate: [ rr | -ri ]
+        d = rel_emb.shape[1] // 2
+        rr, ri = rel_emb[r_id, :d], rel_emb[r_id, d:]
+        target = np.concatenate([rr, -ri])
+        norms = np.linalg.norm(rel_emb - target[None, :], axis=1)
+    else:
+        # additive: argmin_ri || e_r + e_ri ||  (e_ri ~ -e_r)
+        diffs = rel_emb + rel_emb[r_id][None, :]
+        norms = np.linalg.norm(diffs, axis=1)
     if exclude is not None:
         norms = norms.copy()
         norms[exclude] = np.inf
     return int(np.argmin(norms))
 
 
+def _complex_mul(ar, ai, br, bi):
+    """Element-wise complex product (a+ai*i)(b+bi*i)."""
+    return ar * br - ai * bi, ar * bi + ai * br
+
+
 def find_composition_relations(r_id, rel_emb):
     """
-    argmin_(r1,r2) || e_r1 + e_r2 - e_r ||  (additive model, Section 3.1).
-    O(R^2) — fine for small/medium relation sets (UMLS has 46 relations).
+    Pair (r1, r2) whose composition best reproduces r.
+      additive: argmin || e_r1 + e_r2 - e_r ||
+      complex : argmin || (e_r1 (*) e_r2) - e_r ||   (complex product)
+    O(R^2) — fine for small/medium relation sets.
     """
     R = rel_emb.shape[0]
+
+    if _is_complex():
+        d = rel_emb.shape[1] // 2
+        rr, ri = rel_emb[r_id, :d], rel_emb[r_id, d:]
+        all_r, all_i = rel_emb[:, :d], rel_emb[:, d:]      # (R, d) each
+        best, best_score = None, np.inf
+        for r1 in range(R):
+            a_r, a_i = rel_emb[r1, :d], rel_emb[r1, d:]
+            pr, pi = _complex_mul(a_r[None, :], a_i[None, :], all_r, all_i)  # (R, d)
+            diff = np.concatenate([pr - rr[None, :], pi - ri[None, :]], axis=1)
+            norms = np.linalg.norm(diff, axis=1)
+            r2 = int(np.argmin(norms))
+            if norms[r2] < best_score:
+                best_score, best = norms[r2], (r1, r2)
+        return best
+
+    # additive
     er = rel_emb[r_id]
-    best = None
-    best_score = np.inf
-    # vectorised over r2 for each r1
+    best, best_score = None, np.inf
     for r1 in range(R):
         composed = rel_emb[r1][None, :] + rel_emb  # (R, dim)
         norms = np.linalg.norm(composed - er[None, :], axis=1)

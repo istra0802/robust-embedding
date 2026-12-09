@@ -9,9 +9,13 @@ def load_set(path):
     with open(path) as f:
         return set(l.rstrip("\n") for l in f if l.strip())
 
-original = load_set(os.path.join(ROOT, "data/UMLS_clean/train.txt"))
-new      = load_set(os.path.join(ROOT, "data/UMLS_deleted/train.txt"))
-deleted  = load_set(os.path.join(ROOT, "out/del_deletion.tsv"))
+CLEAN_DIR   = os.environ.get("KGE_CLEAN_DIR", "data/UMLS_clean")
+DELETED_DIR = os.environ.get("KGE_DELETED_DIR", "data/UMLS_deleted")
+DEL_FILE    = os.environ.get("KGE_DEL_FILE", "out/del_deletion.tsv")
+
+original = load_set(os.path.join(ROOT, f"{CLEAN_DIR}/train.txt"))
+new      = load_set(os.path.join(ROOT, f"{DELETED_DIR}/train.txt"))
+deleted  = load_set(os.path.join(ROOT, DEL_FILE))
 
 ok = True
 for t in deleted:

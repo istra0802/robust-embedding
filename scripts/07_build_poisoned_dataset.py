@@ -32,8 +32,12 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
     write_triples(f"{args.out_dir}/train.txt", poisoned_train)
     for split in ("valid.txt", "test.txt"):
-        with open(f"{args.clean_dir}/{split}") as fin, open(f"{args.out_dir}/{split}", "w") as fout:
+        with open(f"{args.clean_dir}/{split}", encoding="utf-8") as fin, \
+            open(f"{args.out_dir}/{split}", "w", encoding="utf-8") as fout:
             fout.write(fin.read())
+        # with open(f"{args.clean_dir}/{split}", encoding="utf-8") as fin, \
+        #     open(f"{args.out_dir}/{split}", "w", encoding="utf-8") as fout:
+        #     fout.write(fin.read())
 
     print(f"Clean train: {len(train)} triples")
     print(f"Adversarial triples added: {len(new_edits)} (of {len(adv)} generated, "

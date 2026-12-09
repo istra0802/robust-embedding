@@ -22,23 +22,37 @@ from dicee import KGE
 
 
 # ---- which trained models to score -------------------------------------- #
-MODELS = {
+# Default = the UMLS/TransE stability setup. For another run (e.g. Countries/
+# ComplEx) pass KGE_PLAUS_MODELS="name:path,name:path,..." and the plausibility
+# code is model-agnostic because it uses dicee's own triple_score.
+DEFAULT_MODELS = {
     "clean_1":           "Experiments/UMLS_TransE_clean",
     "clean_2":           "Experiments/UMLS_TransE_clean_seed2", #for clean 2
     "clean_3":           "Experiments/UMLS_TransE_clean_seed3", #for clean 3
     "symmetry_truth":    "Experiments/UMLS_TransE_poisoned_symmetry_truth",
     "inversion_truth":   "Experiments/UMLS_TransE_poisoned_inversion_truth",
-   "composition_truth": "Experiments/UMLS_TransE_poisoned_composition_truth",
+    "composition_truth": "Experiments/UMLS_TransE_poisoned_composition_truth",
     "deletion":          "Experiments/UMLS_TransE_deleted",
 }
 
+_env_models = os.environ.get("KGE_PLAUS_MODELS", "").strip()
+if _env_models:
+    MODELS = {}
+    for pair in _env_models.split(","):
+        name, path = pair.split(":", 1)
+        MODELS[name.strip()] = path.strip()
+else:
+    MODELS = DEFAULT_MODELS
+
 
 # which column is the baseline that everything else is compared against
-BASELINE = "clean_1"
+BASELINE = os.environ.get("KGE_BASELINE", "clean_1")
 
 
-TEST_TARGETS_FILE = "out/targets.tsv"   # test triples (true facts, rank <= 10)
-N_SHOW            = 20                   # first 20 test triples
+TEST_TARGETS_FILE = os.environ.get("KGE_TARGETS", "out/targets.tsv")  # true facts, rank <= 10
+N_SHOW            = int(os.environ.get("KGE_NSHOW", 20))              # first N test triples
+SCORE_CSV         = os.environ.get("KGE_SCORE_CSV", "results/comparison_score_test.csv")
+SCORE_CHG_CSV     = os.environ.get("KGE_SCORE_CHG_CSV", "results/comparison_score_test_changes.csv")
 
 
 def load_triples(path):
@@ -192,8 +206,8 @@ def main():
 
     # save both to results/
     print("\n=== Saving tables ===")
-    save_csv("results/comparison_score_test.csv",         test_rows, fieldnames)
-    save_csv("results/comparison_score_test_changes.csv", test_chg,  test_chg_fields)
+    save_csv(SCORE_CSV,     test_rows, fieldnames)
+    save_csv(SCORE_CHG_CSV, test_chg,  test_chg_fields)
 
 
 if __name__ == "__main__":
